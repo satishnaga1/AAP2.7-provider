@@ -12,10 +12,30 @@ gateway and does not use Terraform.
 
 The API group is `aap.m.crossplane.io/v1alpha1`. Job templates must already exist in AAP.
 
+## How it works
+
+```text
+kubectl apply JobRun  ->  Crossplane + provider-aap  ->  AAP 2.7 gateway  ->  job runs
+kubectl get jobruns   <-  job ID and status          <-  AAP REST API     <-  result
+```
+
+You describe a job launch as a Kubernetes resource. The provider launches the job
+template once, follows the job, and copies its result into the resource's status:
+
+```text
+NAME         READY   SYNCED   JOB   STATUS       AGE
+template-8   True    True     6     successful   14s
+```
+
+Tested with Crossplane 2.4.1 on Kubernetes 1.34 and one AAP 2.7 server. This is a young
+project with an alpha API, so try it in a lab before relying on it.
+
+To get started: build the package (step 1), deploy it (step 2), connect it to AAP
+(step 3), and launch a job (step 4).
+
 ## 1. Build the package
 
-Needs Docker and the [Crossplane CLI](https://docs.crossplane.io/latest/cli/). Go is
-not needed. On Windows, run the scripts from Git Bash.
+[BUILD.md](BUILD.md) has the full Linux guide. In short, with Docker and the Crossplane CLI:
 
 ```bash
 scripts/build.sh v0.1.0        # writes _output/provider-aap-v0.1.0-amd64.xpkg
