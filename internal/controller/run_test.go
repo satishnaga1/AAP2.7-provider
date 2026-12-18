@@ -19,7 +19,7 @@ import (
 	"github.com/rajesh144254/provider-aap/internal/aap"
 )
 
-type fake struct {
+type fakeAAP struct {
 	launches, cancels int
 	launchCode        int
 	launchBody        string
@@ -28,13 +28,13 @@ type fake struct {
 	lastBody          string
 }
 
-func (f *fake) client(t *testing.T) *external {
+func (f *fakeAAP) client(t *testing.T) *runClient[*v1alpha1.JobRun] {
 	t.Helper()
 	mux := http.NewServeMux()
 	say := func(body string) http.HandlerFunc {
 		return func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, body) }
 	}
-	mux.HandleFunc("GET /api/{$}", say(`{"apis":{"controller":"/api/controller/"}}`))
+	mux.HandleFunc("GET /api/{$}", say(`{"apis":{"controller":"/api/controller/","gateway":"/api/gateway/"}}`))
 	mux.HandleFunc("GET /api/controller/{$}", say(`{"current_version":"/api/controller/v2/"}`))
 	mux.HandleFunc("GET /api/controller/v2/job_templates/{$}", func(w http.ResponseWriter, r *http.Request) {
 		n := map[string]int{"one": 1, "two": 2}[r.URL.Query().Get("name")]
@@ -72,22 +72,22 @@ func (f *fake) client(t *testing.T) *external {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &external{aap: c}
+	return &runClient[*v1alpha1.JobRun]{aap: c}
 }
 
 func ptr[T any](v T) *T { return &v }
 
-func run(triggers map[string]string) *v1alpha1.JobRun {
+func jobRun(triggers map[string]string) *v1alpha1.JobRun {
 	return &v1alpha1.JobRun{Spec: v1alpha1.JobRunSpec{ForProvider: v1alpha1.JobRunParameters{JobTemplateID: ptr(int64(7)), Triggers: triggers}}}
 }
 
-func good() *fake {
-	return &fake{launchCode: 201, launchBody: `{"id":42,"type":"job"}`, prompts: `{}`, jobStatus: "successful"}
+func good() *fakeAAP {
+	return &fakeAAP{launchCode: 201, launchBody: `{"id":42,"type":"job"}`, prompts: `{}`, jobStatus: "successful"}
 }
 
 func TestLaunchThenRerunOnlyOnTriggerChange(t *testing.T) {
 	ctx, f := context.Background(), good()
-	e, j := f.client(t), run(map[string]string{"run": "1"})
+	e, j := f.client(t), jobRun(map[string]string{"run": "1"})
 
 	if o, err := e.Observe(ctx, j); err != nil || o.ResourceExists {
 		t.Fatalf("before launch: %+v %v", o, err)
@@ -118,7 +118,7 @@ func TestReadyReflectsJobStatus(t *testing.T) {
 	} {
 		f := good()
 		f.jobStatus = status
-		j := run(nil)
+		j := jobRun(nil)
 		meta.SetExternalName(j, "42")
 		if _, err := f.client(t).Observe(context.Background(), j); err != nil {
 			t.Fatal(err)
@@ -132,7 +132,7 @@ func TestReadyReflectsJobStatus(t *testing.T) {
 func TestPrunedJobIsNotRelaunched(t *testing.T) {
 	f := good()
 	f.jobStatus = ""
-	j := run(nil)
+	j := jobRun(nil)
 	meta.SetExternalName(j, "42")
 	o, err := f.client(t).Observe(context.Background(), j)
 	if err != nil || !o.ResourceExists || j.Status.AtProvider.Status != statusMissing {
@@ -141,13 +141,13 @@ func TestPrunedJobIsNotRelaunched(t *testing.T) {
 }
 
 func TestUncertainLaunchBlocksRetry(t *testing.T) {
-	for name, f := range map[string]*fake{
+	for name, f := range map[string]*fakeAAP{
 		"server error": {launchCode: 502, prompts: `{}`},
 		"bad reply":    {launchCode: 201, launchBody: `<html>`, prompts: `{}`},
 		"no id":        {launchCode: 201, launchBody: `{}`, prompts: `{}`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			ctx, e, j := context.Background(), f.client(t), run(map[string]string{"run": "2"})
+			ctx, e, j := context.Background(), f.client(t), jobRun(map[string]string{"run": "2"})
 			meta.SetExternalName(j, "41") // A re-run after an earlier job.
 			if _, err := e.Create(ctx, j); !aap.IsUncertain(err) {
 				t.Fatalf("want uncertain, got %v", err)
@@ -167,8 +167,8 @@ func TestUncertainLaunchBlocksRetry(t *testing.T) {
 }
 
 func TestRejectedLaunchCanBeRetried(t *testing.T) {
-	f := &fake{launchCode: 400, launchBody: `{"variables_needed_to_start":["x"]}`, prompts: `{}`}
-	j := run(nil)
+	f := &fakeAAP{launchCode: 400, launchBody: `{"variables_needed_to_start":["x"]}`, prompts: `{}`}
+	j := jobRun(nil)
 	_, err := f.client(t).Create(context.Background(), j)
 	if err == nil || aap.IsUncertain(err) || !strings.Contains(err.Error(), "variables_needed_to_start") {
 		t.Fatalf("got %v", err)
@@ -180,7 +180,7 @@ func TestRejectedLaunchCanBeRetried(t *testing.T) {
 
 func TestOverrideWithoutPromptIsRefused(t *testing.T) {
 	f := good()
-	j := run(nil)
+	j := jobRun(nil)
 	j.Spec.ForProvider.Limit = ptr("web01")
 	if _, err := f.client(t).Create(context.Background(), j); err == nil || !strings.Contains(err.Error(), "limit") || f.launches != 0 {
 		t.Fatalf("err=%v launches=%d", err, f.launches)
@@ -193,7 +193,7 @@ func TestOverrideWithoutPromptIsRefused(t *testing.T) {
 
 func TestTemplateName(t *testing.T) {
 	for name, ok := range map[string]bool{"one": true, "two": false, "none": false} {
-		f, j := good(), run(nil)
+		f, j := good(), jobRun(nil)
 		j.Spec.ForProvider.JobTemplateID, j.Spec.ForProvider.JobTemplateName = nil, ptr(name)
 		if _, err := f.client(t).Create(context.Background(), j); (err == nil) != ok {
 			t.Errorf("%s: %v", name, err)
@@ -209,7 +209,7 @@ func TestDelete(t *testing.T) {
 	}{{false, "running", false}, {true, "running", true}, {true, "successful", false}, {true, "", false}} {
 		f := good()
 		f.jobStatus = tc.status
-		e, j := f.client(t), run(nil)
+		e, j := f.client(t), jobRun(nil)
 		meta.SetExternalName(j, "42")
 		j.DeletionTimestamp = &metav1.Time{Time: time.Now()}
 		j.Spec.ForProvider.CancelOnDelete = tc.cancel
@@ -219,7 +219,7 @@ func TestDelete(t *testing.T) {
 		}
 	}
 	f := good()
-	j := run(nil)
+	j := jobRun(nil)
 	meta.SetExternalName(j, "42")
 	if _, err := f.client(t).Delete(context.Background(), j); err != nil || f.cancels != 1 {
 		t.Errorf("cancel: %v %d", err, f.cancels)
@@ -242,7 +242,7 @@ func TestCredentials(t *testing.T) {
 }
 
 func TestExternalNameMustBeAJobID(t *testing.T) {
-	j := run(nil)
+	j := jobRun(nil)
 	meta.SetExternalName(j, "../users/1")
 	if _, err := good().client(t).Observe(context.Background(), j); err == nil {
 		t.Fatal("want an error")

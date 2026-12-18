@@ -22,7 +22,7 @@ GitHub can do steps 1 to 4 for you. Set it up once: in the repository, open
 To publish:
 
 1. Open **Actions > provider > Run workflow**.
-2. Enter the tag, for example `v0.2.0`, and start it.
+2. Enter the tag, for example `v0.3.0`, and start it.
 3. When it finishes, install the provider with that tag (step 5).
 
 It runs the tests, builds for amd64 and arm64, and pushes
@@ -71,17 +71,17 @@ cd AAP2.7-provider
 ## 3. Build
 
 ```bash
-scripts/build.sh v0.2.0
+scripts/build.sh v0.3.0
 ```
 
-The last line should be `Built _output/provider-aap-v0.2.0-amd64.xpkg`. The first build
+The last line should be `Built _output/provider-aap-v0.3.0-amd64.xpkg`. The first build
 takes longer because it downloads the Go image and libraries.
 
 The second argument is the CPU type of your **cluster nodes**, not of the build machine:
 
 ```bash
 kubectl get nodes -L kubernetes.io/arch    # shows amd64 or arm64
-scripts/build.sh v0.2.0 arm64              # only for ARM nodes
+scripts/build.sh v0.3.0 arm64              # only for ARM nodes
 ```
 
 Use a new version for every build. Clusters do not pull a version again once they have it.
@@ -92,8 +92,8 @@ Use an access token as the password, not your account password.
 
 ```bash
 docker login -u <dockerhub-user>
-crossplane xpkg push -f _output/provider-aap-v0.2.0-amd64.xpkg \
-  docker.io/<dockerhub-user>/provider-aap-native:v0.2.0
+crossplane xpkg push -f _output/provider-aap-v0.3.0-amd64.xpkg \
+  docker.io/<dockerhub-user>/provider-aap-native:v0.3.0
 ```
 
 Push the `.xpkg` with `crossplane xpkg push`. An image pushed with `docker push` has no
@@ -102,11 +102,11 @@ package metadata, and Crossplane cannot install it.
 To support amd64 and arm64 nodes with one tag, build both and push them together:
 
 ```bash
-scripts/build.sh v0.2.0 amd64
-scripts/build.sh v0.2.0 arm64
+scripts/build.sh v0.3.0 amd64
+scripts/build.sh v0.3.0 arm64
 crossplane xpkg push \
-  -f _output/provider-aap-v0.2.0-amd64.xpkg,_output/provider-aap-v0.2.0-arm64.xpkg \
-  docker.io/<dockerhub-user>/provider-aap-native:v0.2.0
+  -f _output/provider-aap-v0.3.0-amd64.xpkg,_output/provider-aap-v0.3.0-arm64.xpkg \
+  docker.io/<dockerhub-user>/provider-aap-native:v0.3.0
 ```
 
 ## 5. Install or upgrade
@@ -120,7 +120,7 @@ kind: Provider
 metadata:
   name: provider-aap-native
 spec:
-  package: docker.io/<dockerhub-user>/provider-aap-native:v0.2.0
+  package: docker.io/<dockerhub-user>/provider-aap-native:v0.3.0
 ```
 
 ```bash
@@ -139,22 +139,22 @@ go test ./...
 go vet ./...
 ```
 
-After changing anything in `apis/`, regenerate the CRDs before building:
+After changing anything in `apis/` or `hack/gen`, regenerate the code and CRDs:
 
 ```bash
-go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.23.0 object crd \
-  paths=./apis/v1alpha1 output:crd:dir=package/crds
+go generate ./...
 ```
 
 | Path | Contents |
 | --- | --- |
 | `apis/v1alpha1/` | The resource types |
 | `internal/aap/` | AAP REST client |
-| `internal/controller/` | Launch and status logic, with its tests |
+| `internal/controller/` | `kinds.go` maps each kind to the AAP API; `object.go` manages objects, `nodes.go` workflow steps and `run.go` launches |
+| `hack/gen/` | Generates the repetitive part of every kind |
 | `cmd/provider/` | Program entry point |
 | `package/` | Crossplane package metadata and generated CRDs |
 | `scripts/` | Build, deploy and credentials scripts |
-| `test/` | Mock AAP and end-to-end test |
+| `test/` | Mock AAP and end-to-end tests |
 
 ## Troubleshooting
 

@@ -3,6 +3,9 @@
 // +groupName=native.aap.m.crossplane.io
 package v1alpha1
 
+//go:generate go run ../../hack/gen zz_generated.kinds.go
+//go:generate go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.23.0 object crd paths=. output:crd:dir=../../package/crds
+
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -12,9 +15,8 @@ import (
 // SchemeGroupVersion is the API group and version of this package.
 var SchemeGroupVersion = schema.GroupVersion{Group: "native.aap.m.crossplane.io", Version: "v1alpha1"}
 
-// Kinds defined by this package.
+// Provider config kinds. The managed kinds are generated.
 var (
-	JobRunKind                  = SchemeGroupVersion.WithKind("JobRun")
 	ProviderConfigKind          = SchemeGroupVersion.WithKind("ProviderConfig")
 	ClusterProviderConfigKind   = SchemeGroupVersion.WithKind("ClusterProviderConfig")
 	ProviderConfigUsageKind     = SchemeGroupVersion.WithKind("ProviderConfigUsage")
@@ -23,8 +25,8 @@ var (
 
 // AddToScheme registers every type in this package.
 func AddToScheme(s *runtime.Scheme) error {
+	s.AddKnownTypes(SchemeGroupVersion, knownTypes()...)
 	s.AddKnownTypes(SchemeGroupVersion,
-		&JobRun{}, &JobRunList{},
 		&ProviderConfig{}, &ProviderConfigList{},
 		&ClusterProviderConfig{}, &ClusterProviderConfigList{},
 		&ProviderConfigUsage{}, &ProviderConfigUsageList{},

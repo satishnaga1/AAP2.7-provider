@@ -13,14 +13,6 @@ import (
 	"github.com/rajesh144254/provider-aap/apis/v1alpha1"
 )
 
-// SetupConfigs adds the ProviderConfig controllers to the manager.
-func SetupConfigs(mgr ctrl.Manager, o xpcontroller.Options) error {
-	if err := setupConfig(mgr, o, v1alpha1.ProviderConfigKind, &v1alpha1.ProviderConfig{}); err != nil {
-		return err
-	}
-	return setupConfig(mgr, o, v1alpha1.ClusterProviderConfigKind, &v1alpha1.ClusterProviderConfig{})
-}
-
 func setupConfig(mgr ctrl.Manager, o xpcontroller.Options, gvk schema.GroupVersionKind, obj client.Object) error {
 	name := providerconfig.ControllerName(gvk.GroupKind().String())
 	r := providerconfig.NewReconciler(mgr, resource.ProviderConfigKinds{

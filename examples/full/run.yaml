@@ -1,0 +1,12 @@
+# Applying this launches the workflow once. Wait until the WorkflowJobTemplate is
+# Ready first; before that its steps may be incomplete.
+apiVersion: native.aap.m.crossplane.io/v1alpha1
+kind: WorkflowRun
+metadata: {name: demo, namespace: default}
+spec:
+  providerConfigRef: {kind: ClusterProviderConfig, name: default}
+  forProvider:
+    workflowJobTemplateName: crossplane-demo-workflow
+    organization: Default
+    triggers:
+      run: "1"                    # change this value to launch again

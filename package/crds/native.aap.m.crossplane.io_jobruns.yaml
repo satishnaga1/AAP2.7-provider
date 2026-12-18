@@ -189,8 +189,8 @@ spec:
             description: JobRunStatus is the observed state of a JobRun.
             properties:
               atProvider:
-                description: JobRunObservation is the observed state of the launched
-                  job.
+                description: RunObservation is the observed state of a launched job
+                  or workflow.
                 properties:
                   explanation:
                     description: Explanation given by AAP for a failure, if any.

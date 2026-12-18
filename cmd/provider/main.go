@@ -68,10 +68,7 @@ func run() error {
 		PollInterval:            *poll,
 		Features:                flags,
 	}
-	if err := controller.SetupConfigs(mgr, o); err != nil {
-		return err
-	}
-	if err := controller.SetupJobRun(mgr, o); err != nil {
+	if err := controller.Setup(mgr, o); err != nil {
 		return err
 	}
 	return mgr.Start(ctrl.SetupSignalHandler())

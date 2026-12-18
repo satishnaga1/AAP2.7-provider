@@ -51,8 +51,7 @@ jobs:
 
       - name: Check that the generated files are current
         run: |
-          go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.23.0 object crd \
-            paths=./apis/v1alpha1 output:crd:dir=package/crds
+          go generate ./...
           git add -A
           git diff --cached --exit-code
 

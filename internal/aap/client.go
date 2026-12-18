@@ -82,7 +82,9 @@ type Client struct {
 	host  *url.URL
 	token string
 	http  *http.Client
-	base  string // controller API path, e.g. /api/controller/v2/
+
+	base    string // Controller API path, e.g. /api/controller/v2/
+	gateway string // Gateway API path, e.g. /api/gateway/v1/
 }
 
 // New parses JSON credentials and returns a client. It makes no requests.
@@ -204,10 +206,18 @@ func (c *Client) discover(ctx context.Context) error {
 		APIs map[string]string `json:"apis"`
 	}
 	if err := c.do(ctx, http.MethodGet, "/api/", nil, nil, &root); err != nil {
-		return fmt.Errorf("cannot discover the AAP API: %w", err)
+		// Not %w: a 404 here must not look like a missing object.
+		return fmt.Errorf("cannot discover the AAP API: %v", err) //nolint:errorlint // See above.
 	}
 	if root.APIs["controller"] == "" {
 		return errors.New("GET /api/ lists no controller; host must be the platform gateway")
+	}
+	if root.APIs["gateway"] == "" {
+		return errors.New("GET /api/ lists no gateway; host must be the platform gateway")
+	}
+	g, err := c.localPath(root.APIs["gateway"])
+	if err != nil {
+		return err
 	}
 	p, err := c.localPath(root.APIs["controller"])
 	if err != nil {
@@ -217,41 +227,14 @@ func (c *Client) discover(ctx context.Context) error {
 		Current string `json:"current_version"`
 	}
 	if err := c.do(ctx, http.MethodGet, p, nil, nil, &ver); err != nil {
-		return fmt.Errorf("cannot discover the controller API version: %w", err)
+		return fmt.Errorf("cannot discover the controller API version: %v", err) //nolint:errorlint // See above.
 	}
 	base, err := c.localPath(ver.Current)
 	if err != nil {
 		return err
 	}
-	c.base = base
+	c.base, c.gateway = base, g+"v1/"
 	return nil
-}
-
-// FindJobTemplate returns the ID of the only job template with this name.
-func (c *Client) FindJobTemplate(ctx context.Context, name, organization string) (int64, error) {
-	if err := c.discover(ctx); err != nil {
-		return 0, err
-	}
-	q := url.Values{"name": {name}}
-	if organization != "" {
-		q.Set("organization__name", organization)
-	}
-	var list struct {
-		Count   int `json:"count"`
-		Results []struct {
-			ID int64 `json:"id"`
-		} `json:"results"`
-	}
-	if err := c.do(ctx, http.MethodGet, c.base+"job_templates/", q, nil, &list); err != nil {
-		return 0, err
-	}
-	switch {
-	case list.Count == 0 || len(list.Results) == 0:
-		return 0, fmt.Errorf("no job template named %q is visible to this token", name)
-	case list.Count > 1:
-		return 0, fmt.Errorf("%d job templates are named %q; set organization or jobTemplateId", list.Count, name)
-	}
-	return list.Results[0].ID, nil
 }
 
 // LaunchRequest holds launch-time overrides. Unset fields are not sent.
@@ -303,19 +286,19 @@ func (r LaunchRequest) blocked(p prompts) []string {
 	return out
 }
 
-// Launch starts a job from a template. An UncertainError must not be retried
+// Launch starts a job from a template in job_templates or workflow_job_templates. An UncertainError must not be retried
 // blindly, since a job may already be running.
-func (c *Client) Launch(ctx context.Context, template int64, r LaunchRequest) (Launched, error) {
+func (c *Client) Launch(ctx context.Context, collection string, template int64, r LaunchRequest) (Launched, error) {
 	if err := c.discover(ctx); err != nil {
 		return Launched{}, err
 	}
-	path := fmt.Sprintf("%sjob_templates/%d/launch/", c.base, template)
+	path := fmt.Sprintf("%s%s/%d/launch/", c.base, collection, template)
 	var p prompts
 	if err := c.do(ctx, http.MethodGet, path, nil, nil, &p); err != nil {
 		return Launched{}, err
 	}
 	if b := r.blocked(p); len(b) > 0 {
-		return Launched{}, fmt.Errorf("job template %d does not allow %s to be set at launch; enable \"Prompt on launch\" for it in AAP",
+		return Launched{}, fmt.Errorf("template %d does not allow %s to be set at launch; enable \"Prompt on launch\" for it in AAP",
 			template, strings.Join(b, ", "))
 	}
 
@@ -338,7 +321,7 @@ func (c *Client) Launch(ctx context.Context, template int64, r LaunchRequest) (L
 		return Launched{}, &UncertainError{Err: errors.New("the response holds no job ID")}
 	}
 	l := Launched{Ref: strconv.FormatInt(res.ID, 10)}
-	if res.Type == "workflow_job" {
+	if res.Type == "workflow_job" || collection == "workflow_job_templates" {
 		l.Ref = "workflow_jobs/" + l.Ref
 	}
 	for k, v := range res.Ignored {
@@ -391,8 +374,7 @@ func (c *Client) jobPath(ref string) (string, error) {
 func (c *Client) GetJob(ctx context.Context, ref string) (Job, error) {
 	var j Job
 	if err := c.discover(ctx); err != nil {
-		// Not %w: a 404 here must not look like a missing job.
-		return j, errors.New(err.Error())
+		return j, err
 	}
 	p, err := c.jobPath(ref)
 	if err != nil {

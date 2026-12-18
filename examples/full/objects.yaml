@@ -1,0 +1,91 @@
+# A complete AAP setup in one file. Order does not matter: each object waits for
+# the ones it needs. Names refer to objects in AAP, whether or not Crossplane
+# created them. Nothing runs until you apply run.yaml; the schedule is disabled.
+apiVersion: native.aap.m.crossplane.io/v1alpha1
+kind: Project
+metadata: {name: demo, namespace: default}
+spec:
+  providerConfigRef: {kind: ClusterProviderConfig, name: default}
+  forProvider:
+    name: crossplane-demo
+    organization: Default
+    scmUrl: https://github.com/ansible/ansible-tower-samples.git
+---
+apiVersion: native.aap.m.crossplane.io/v1alpha1
+kind: Inventory
+metadata: {name: demo, namespace: default}
+spec:
+  providerConfigRef: {kind: ClusterProviderConfig, name: default}
+  forProvider:
+    name: crossplane-demo
+    organization: Default
+    variables:
+      environment: dev
+---
+apiVersion: native.aap.m.crossplane.io/v1alpha1
+kind: Host
+metadata: {name: demo-localhost, namespace: default}
+spec:
+  providerConfigRef: {kind: ClusterProviderConfig, name: default}
+  forProvider:
+    name: localhost
+    organization: Default
+    inventory: crossplane-demo
+    variables:
+      ansible_connection: local
+---
+apiVersion: native.aap.m.crossplane.io/v1alpha1
+kind: Group
+metadata: {name: demo, namespace: default}
+spec:
+  providerConfigRef: {kind: ClusterProviderConfig, name: default}
+  forProvider:
+    name: demo
+    organization: Default
+    inventory: crossplane-demo
+    hosts: [localhost]
+---
+apiVersion: native.aap.m.crossplane.io/v1alpha1
+kind: JobTemplate
+metadata: {name: demo, namespace: default}
+spec:
+  providerConfigRef: {kind: ClusterProviderConfig, name: default}
+  forProvider:
+    name: crossplane-demo-hello
+    organization: Default
+    project: crossplane-demo
+    playbook: hello_world.yml
+    inventory: crossplane-demo
+    askVariablesOnLaunch: true
+    askLimitOnLaunch: true
+---
+apiVersion: native.aap.m.crossplane.io/v1alpha1
+kind: WorkflowJobTemplate
+metadata: {name: demo, namespace: default}
+spec:
+  providerConfigRef: {kind: ClusterProviderConfig, name: default}
+  forProvider:
+    name: crossplane-demo-workflow
+    organization: Default
+    askVariablesOnLaunch: true
+    nodes:
+      - identifier: sync
+        project: crossplane-demo
+        successNodes: [hello]
+      - identifier: hello
+        jobTemplate: crossplane-demo-hello
+        successNodes: [hello-again]
+      - identifier: hello-again
+        jobTemplate: crossplane-demo-hello
+---
+apiVersion: native.aap.m.crossplane.io/v1alpha1
+kind: Schedule
+metadata: {name: demo, namespace: default}
+spec:
+  providerConfigRef: {kind: ClusterProviderConfig, name: default}
+  forProvider:
+    name: crossplane-demo-nightly
+    organization: Default
+    workflowJobTemplate: crossplane-demo-workflow
+    rrule: "DTSTART;TZID=UTC:20270101T020000 RRULE:FREQ=DAILY;INTERVAL=1"
+    enabled: false
