@@ -1,0 +1,17 @@
+# Applying this launches the job template once.
+apiVersion: aap.m.crossplane.io/v1alpha1
+kind: JobRun
+metadata:
+  name: hello-world
+  namespace: default
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    jobTemplateId: 7              # or jobTemplateName, with optional organization
+    # Overrides need "Prompt on launch" enabled for the field in AAP.
+    extraVars:
+      environment: dev
+    triggers:
+      run: "1"                    # change this value to launch again

@@ -1,0 +1,14 @@
+# Applying this launches AAP job template 8 once.
+apiVersion: aap.m.crossplane.io/v1alpha1
+kind: JobRun
+metadata:
+  name: template-8
+  namespace: default
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    jobTemplateId: 8
+    triggers:
+      run: "1"                    # change this value to launch again
