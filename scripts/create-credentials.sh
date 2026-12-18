@@ -10,12 +10,12 @@ INSECURE=false
 read -rsp 'AAP token: ' TOKEN; echo
 [[ "$TOKEN" =~ ^[A-Za-z0-9._~+/=-]+$ ]] || { echo "token is empty or has unexpected characters" >&2; exit 1; }
 echo "kubectl context: $(kubectl config current-context)"
-kubectl delete secret aap-credentials -n crossplane-system --ignore-not-found ${DRY_RUN:+--dry-run=server}
+kubectl delete secret aap-native-credentials -n crossplane-system --ignore-not-found ${DRY_RUN:+--dry-run=server}
 kubectl create ${DRY_RUN:+--dry-run=server} -f - <<YAML
 apiVersion: v1
 kind: Secret
 metadata:
-  name: aap-credentials
+  name: aap-native-credentials
   namespace: crossplane-system
 stringData:
   credentials: '{"host":"${HOST}","token":"${TOKEN}","insecure_skip_verify":${INSECURE}}'

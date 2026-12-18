@@ -28,7 +28,7 @@ spec:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: aap-credentials
+  name: aap-native-credentials
   namespace: crossplane-system
 stringData:
   credentials: '{"host":"http://mock-aap.default.svc.cluster.local","token":"mock-token"}'

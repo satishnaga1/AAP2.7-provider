@@ -10,7 +10,7 @@ gateway and does not use Terraform.
 | `ClusterProviderConfig` | Cluster | AAP connection usable from every namespace. |
 | `ProviderConfig` | Namespaced | AAP connection for one namespace; its Secret must be there too. |
 
-The API group is `aap.m.crossplane.io/v1alpha1`. Job templates must already exist in AAP.
+The API group is `native.aap.m.crossplane.io/v1alpha1`. Job templates must already exist in AAP.
 
 ## How it works
 
@@ -38,7 +38,7 @@ To get started: build the package (step 1), deploy it (step 2), connect it to AA
 [BUILD.md](BUILD.md) has the full Linux guide. In short, with Docker and the Crossplane CLI:
 
 ```bash
-scripts/build.sh v0.1.0        # writes _output/provider-aap-v0.1.0-amd64.xpkg
+scripts/build.sh v0.2.0        # writes _output/provider-aap-v0.2.0-amd64.xpkg
 ```
 
 ## 2. Deploy
@@ -46,23 +46,31 @@ scripts/build.sh v0.1.0        # writes _output/provider-aap-v0.1.0-amd64.xpkg
 **Local kind cluster.** This also installs Crossplane if it is missing:
 
 ```bash
-scripts/deploy-kind.sh <kind-cluster-name> v0.1.0
+scripts/deploy-kind.sh <kind-cluster-name> v0.2.0
 ```
 
 **Any other cluster.** Push to a registry the cluster can reach, then install:
 
 ```bash
-crossplane xpkg push -f _output/provider-aap-v0.1.0-amd64.xpkg <registry>/provider-aap:v0.1.0
+crossplane xpkg push -f _output/provider-aap-v0.2.0-amd64.xpkg <registry>/provider-aap-native:v0.2.0
 ```
 
 ```yaml
 apiVersion: pkg.crossplane.io/v1
 kind: Provider
 metadata:
-  name: provider-aap
+  name: provider-aap-native
 spec:
-  package: <registry>/provider-aap:v0.1.0
+  package: <registry>/provider-aap-native:v0.2.0
 ```
+
+### Upgrading from v0.1.0
+
+v0.1.0 used the API group `aap.m.crossplane.io`, which other AAP providers also use.
+From v0.2.0 the group is `native.aap.m.crossplane.io`, the `Provider` is named
+`provider-aap-native`, and the Secret is named `aap-native-credentials`. Install it as a
+new provider, then recreate the Secret, the provider config and any JobRuns you need.
+A recreated JobRun launches its job again.
 
 ## 3. Connect to AAP 2.7
 
@@ -120,7 +128,7 @@ throwaway cluster: the test deletes every JobRun in the `default` namespace.
 kind create cluster --name aap-test
 docker build --provenance=false --build-arg CMD=./test/mockaap -t mock-aap:test .
 kind load docker-image mock-aap:test --name aap-test
-scripts/deploy-kind.sh aap-test v0.1.0
+scripts/deploy-kind.sh aap-test v0.2.0
 kubectl apply -f test/mockaap/deploy.yaml -f examples/providerconfig.yaml
 kubectl rollout status deploy/mock-aap && test/e2e.sh
 ```

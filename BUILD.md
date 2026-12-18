@@ -9,6 +9,27 @@ One file, `_output/provider-aap-<version>-<arch>.xpkg`. It is a Crossplane packa
 holds both the provider program and its resource definitions (CRDs). Crossplane installs
 it from a container registry.
 
+## Build with GitHub Actions instead
+
+GitHub can do steps 1 to 4 for you. Set it up once: in the repository, open
+**Settings > Secrets and variables > Actions** and add two repository secrets.
+
+| Secret | Value |
+| --- | --- |
+| `DOCKERHUB_USERNAME` | Your Docker Hub user name |
+| `DOCKERHUB_TOKEN` | A Docker Hub access token with Read & Write permission |
+
+To publish:
+
+1. Open **Actions > provider > Run workflow**.
+2. Enter the tag, for example `v0.2.0`, and start it.
+3. When it finishes, install the provider with that tag (step 5).
+
+It runs the tests, builds for amd64 and arm64, and pushes
+`<dockerhub-user>/provider-aap-native:<tag>`. It refuses a tag that already exists,
+because clusters do not pull the same tag twice. Pushes to `main` and pull requests are
+tested and built, but never published.
+
 ## 1. Install the tools
 
 | Tool | Needed for | Check |
@@ -50,17 +71,17 @@ cd AAP2.7-provider
 ## 3. Build
 
 ```bash
-scripts/build.sh v0.1.1
+scripts/build.sh v0.2.0
 ```
 
-The last line should be `Built _output/provider-aap-v0.1.1-amd64.xpkg`. The first build
+The last line should be `Built _output/provider-aap-v0.2.0-amd64.xpkg`. The first build
 takes longer because it downloads the Go image and libraries.
 
 The second argument is the CPU type of your **cluster nodes**, not of the build machine:
 
 ```bash
 kubectl get nodes -L kubernetes.io/arch    # shows amd64 or arm64
-scripts/build.sh v0.1.1 arm64              # only for ARM nodes
+scripts/build.sh v0.2.0 arm64              # only for ARM nodes
 ```
 
 Use a new version for every build. Clusters do not pull a version again once they have it.
@@ -71,8 +92,8 @@ Use an access token as the password, not your account password.
 
 ```bash
 docker login -u <dockerhub-user>
-crossplane xpkg push -f _output/provider-aap-v0.1.1-amd64.xpkg \
-  docker.io/<dockerhub-user>/provider-aap-native:v0.1.1
+crossplane xpkg push -f _output/provider-aap-v0.2.0-amd64.xpkg \
+  docker.io/<dockerhub-user>/provider-aap-native:v0.2.0
 ```
 
 Push the `.xpkg` with `crossplane xpkg push`. An image pushed with `docker push` has no
@@ -81,11 +102,11 @@ package metadata, and Crossplane cannot install it.
 To support amd64 and arm64 nodes with one tag, build both and push them together:
 
 ```bash
-scripts/build.sh v0.1.1 amd64
-scripts/build.sh v0.1.1 arm64
+scripts/build.sh v0.2.0 amd64
+scripts/build.sh v0.2.0 arm64
 crossplane xpkg push \
-  -f _output/provider-aap-v0.1.1-amd64.xpkg,_output/provider-aap-v0.1.1-arm64.xpkg \
-  docker.io/<dockerhub-user>/provider-aap-native:v0.1.1
+  -f _output/provider-aap-v0.2.0-amd64.xpkg,_output/provider-aap-v0.2.0-arm64.xpkg \
+  docker.io/<dockerhub-user>/provider-aap-native:v0.2.0
 ```
 
 ## 5. Install or upgrade
@@ -97,14 +118,14 @@ version and apply it again.
 apiVersion: pkg.crossplane.io/v1
 kind: Provider
 metadata:
-  name: provider-aap
+  name: provider-aap-native
 spec:
-  package: docker.io/<dockerhub-user>/provider-aap-native:v0.1.1
+  package: docker.io/<dockerhub-user>/provider-aap-native:v0.2.0
 ```
 
 ```bash
 kubectl apply -f provider.yaml
-kubectl wait provider.pkg.crossplane.io/provider-aap --for=condition=Healthy --timeout=3m
+kubectl wait provider.pkg.crossplane.io/provider-aap-native --for=condition=Healthy --timeout=3m
 ```
 
 Next, connect it to AAP and launch a job: [README.md](README.md), steps 3 and 4.
@@ -144,4 +165,4 @@ go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.23.0 object crd \
 | `crossplane CLI not found` | Install the CLI, or set `CROSSPLANE_CLI=/path/to/crossplane`. |
 | `exec format error`, in the provider pod | The package is for the wrong CPU type. Build for the type your nodes use (step 3). |
 | `UNAUTHORIZED` when pushing | Run `docker login` again with a token that has write permission. |
-| `INSTALLED=False` in the cluster | Run `kubectl describe provider.pkg.crossplane.io provider-aap`. For a private repository, set `packagePullSecrets`. |
+| `INSTALLED=False` in the cluster | Run `kubectl describe provider.pkg.crossplane.io provider-aap-native`. For a private repository, set `packagePullSecrets`. |

@@ -4,9 +4,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.23.0
-  name: jobruns.aap.m.crossplane.io
+  name: jobruns.native.aap.m.crossplane.io
 spec:
-  group: aap.m.crossplane.io
+  group: native.aap.m.crossplane.io
   names:
     categories:
     - crossplane

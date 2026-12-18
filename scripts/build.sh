@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build the provider image and the Crossplane package (.xpkg).
-# Usage: scripts/build.sh [version] [arch]     e.g. scripts/build.sh v0.1.0 amd64
+# Usage: scripts/build.sh [version] [arch]     e.g. scripts/build.sh v0.2.0 amd64
 # Needs: docker, and the crossplane CLI (or set CROSSPLANE_CLI to its path).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-VERSION="${1:-v0.1.0}"
+VERSION="${1:-v0.2.0}"
 ARCH="${2:-amd64}"
 CLI="${CROSSPLANE_CLI:-crossplane}"
 IMAGE="provider-aap-runtime:${VERSION}-${ARCH}"

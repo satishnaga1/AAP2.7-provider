@@ -1,5 +1,5 @@
 # Applying this launches AAP job template 8 once.
-apiVersion: aap.m.crossplane.io/v1alpha1
+apiVersion: native.aap.m.crossplane.io/v1alpha1
 kind: JobRun
 metadata:
   name: template-8

@@ -1,0 +1,102 @@
+# Tests and builds every change. To publish to Docker Hub, start it by hand:
+# Actions > provider > Run workflow, and enter the tag.
+name: provider
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to publish on Docker Hub, for example v0.2.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-${{ github.event_name }}-${{ github.ref }}
+
+env:
+  IMAGE: provider-aap-native
+  CLI_VERSION: v2.5.1
+  CLI_SHA256: 00e56a7a40750d8e6d54c9d9d50bf44a22042f9fb2c27435bebabfbe566d9edb
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || 'v0.0.0-ci' }}
+    steps:
+      - name: Check the tag
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The tag must look like v0.2.0"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Check that the generated files are current
+        run: |
+          go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.23.0 object crd \
+            paths=./apis/v1alpha1 output:crd:dir=package/crds
+          git add -A
+          git diff --cached --exit-code
+
+      - name: Install the Crossplane CLI
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/crossplane" \
+            "https://cli.crossplane.io/stable/${CLI_VERSION}/bin/linux_amd64/crossplane"
+          echo "${CLI_SHA256}  $RUNNER_TEMP/crossplane" | sha256sum -c -
+          sudo install -m 0755 "$RUNNER_TEMP/crossplane" /usr/local/bin/crossplane
+
+      - name: Build the packages
+        run: |
+          scripts/build.sh "$TAG" amd64
+          scripts/build.sh "$TAG" arm64
+
+      - name: Check the Docker Hub secrets
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::Add the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets"
+            exit 1
+          fi
+
+      - uses: docker/login-action@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publish to Docker Hub
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          ref="docker.io/${DOCKERHUB_USERNAME}/${IMAGE}:${TAG}"
+          # Clusters do not pull a tag again, so a published tag must not change.
+          if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG is already published. Choose a new one."
+            exit 1
+          fi
+          crossplane xpkg push \
+            -f "_output/provider-aap-${TAG}-amd64.xpkg,_output/provider-aap-${TAG}-arm64.xpkg" "$ref"
+          docker buildx imagetools inspect "$ref"
+          echo "Published \`${IMAGE}:${TAG}\` for amd64 and arm64." >> "$GITHUB_STEP_SUMMARY"

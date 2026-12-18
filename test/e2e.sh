@@ -10,7 +10,7 @@ launches() { kubectl logs deploy/mock-aap | grep -c "LAUNCHED job=.*template=$1 
 field() { kubectl get jobrun "$1" -o "jsonpath=$2"; }
 jobrun() { # name, forProvider as JSON
   kubectl apply -f - >/dev/null <<EOF
-apiVersion: aap.m.crossplane.io/v1alpha1
+apiVersion: native.aap.m.crossplane.io/v1alpha1
 kind: JobRun
 metadata: {name: $1, namespace: default}
 spec:
@@ -52,14 +52,14 @@ wait_status long running
 kubectl delete jobrun long --timeout=90s >/dev/null
 check "cancelOnDelete cancels" 1 "$(kubectl logs deploy/mock-aap | grep -c CANCELED)"
 
-kubectl rollout restart -n crossplane-system "$(kubectl get deploy -n crossplane-system -o name | grep provider-aap)" >/dev/null
-kubectl rollout status -n crossplane-system "$(kubectl get deploy -n crossplane-system -o name | grep provider-aap)" --timeout=90s >/dev/null
+kubectl rollout restart -n crossplane-system "$(kubectl get deploy -n crossplane-system -o name | grep provider-aap-native)" >/dev/null
+kubectl rollout status -n crossplane-system "$(kubectl get deploy -n crossplane-system -o name | grep provider-aap-native)" --timeout=90s >/dev/null
 kubectl annotate jobrun ok failing poke=1 >/dev/null
 kubectl delete jobrun --all --timeout=90s >/dev/null
 check "provider restart launches nothing" "2 1 1" "$(launches 7) $(launches 9) $(launches 10)"
-check "no usages left behind" 0 "$(kubectl get providerconfigusages.aap.m.crossplane.io -A --no-headers 2>/dev/null | wc -l | tr -d ' ')"
+check "no usages left behind" 0 "$(kubectl get providerconfigusages.native.aap.m.crossplane.io -A --no-headers 2>/dev/null | wc -l | tr -d ' ')"
 if kubectl apply --dry-run=server -f - >/dev/null 2>&1 <<EOF
-apiVersion: aap.m.crossplane.io/v1alpha1
+apiVersion: native.aap.m.crossplane.io/v1alpha1
 kind: JobRun
 metadata: {name: bad, namespace: default}
 spec: {forProvider: {jobTemplateId: 1, jobTemplateName: x}}

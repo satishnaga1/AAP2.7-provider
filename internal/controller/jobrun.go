@@ -29,12 +29,12 @@ import (
 
 const (
 	// AnnotationTriggers is a hash of the triggers used for the last launch.
-	AnnotationTriggers = "aap.m.crossplane.io/launched-triggers"
+	AnnotationTriggers = "native.aap.m.crossplane.io/launched-triggers"
 	// AnnotationUncertain is set when a launch may or may not have happened.
 	// Nothing is launched while it is present.
-	AnnotationUncertain = "aap.m.crossplane.io/launch-uncertain"
+	AnnotationUncertain = "native.aap.m.crossplane.io/launch-uncertain"
 	// AnnotationIgnored names launch inputs that AAP did not use.
-	AnnotationIgnored = "aap.m.crossplane.io/ignored-fields"
+	AnnotationIgnored = "native.aap.m.crossplane.io/ignored-fields"
 
 	statusMissing  = "missing"
 	activeInterval = 10 * time.Second

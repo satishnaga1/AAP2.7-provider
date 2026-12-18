@@ -4,24 +4,25 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.23.0
-  name: providerconfigs.aap.m.crossplane.io
+  name: clusterproviderconfigs.native.aap.m.crossplane.io
 spec:
-  group: aap.m.crossplane.io
+  group: native.aap.m.crossplane.io
   names:
     categories:
     - crossplane
     - providerconfig
     - aap
-    kind: ProviderConfig
-    listKind: ProviderConfigList
-    plural: providerconfigs
-    singular: providerconfig
-  scope: Namespaced
+    kind: ClusterProviderConfig
+    listKind: ClusterProviderConfigList
+    plural: clusterproviderconfigs
+    singular: clusterproviderconfig
+  scope: Cluster
   versions:
   - name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: ProviderConfig configures AAP access for JobRuns in its own namespace.
+        description: ClusterProviderConfig configures AAP access for JobRuns in every
+          namespace.
         properties:
           apiVersion:
             description: |-
@@ -41,23 +42,27 @@ spec:
           metadata:
             type: object
           spec:
-            description: ProviderConfigSpec configures access to AAP.
+            description: ClusterProviderConfigSpec configures access to AAP.
             properties:
               credentials:
-                description: LocalCredentials selects a Secret in the namespace of
-                  the ProviderConfig.
+                description: ClusterCredentials selects a Secret in any namespace.
                 properties:
                   secretRef:
                     description: SecretRef selects a key holding the JSON credentials.
                     properties:
                       key:
+                        description: The key to select.
                         type: string
                       name:
                         description: Name of the secret.
                         type: string
+                      namespace:
+                        description: Namespace of the secret.
+                        type: string
                     required:
                     - key
                     - name
+                    - namespace
                     type: object
                   source:
                     default: Secret

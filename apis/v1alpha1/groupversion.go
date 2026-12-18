@@ -1,6 +1,6 @@
-// Package v1alpha1 contains the aap.m.crossplane.io API types.
+// Package v1alpha1 contains the native.aap.m.crossplane.io API types.
 // +kubebuilder:object:generate=true
-// +groupName=aap.m.crossplane.io
+// +groupName=native.aap.m.crossplane.io
 package v1alpha1
 
 import (
@@ -10,7 +10,7 @@ import (
 )
 
 // SchemeGroupVersion is the API group and version of this package.
-var SchemeGroupVersion = schema.GroupVersion{Group: "aap.m.crossplane.io", Version: "v1alpha1"}
+var SchemeGroupVersion = schema.GroupVersion{Group: "native.aap.m.crossplane.io", Version: "v1alpha1"}
 
 // Kinds defined by this package.
 var (

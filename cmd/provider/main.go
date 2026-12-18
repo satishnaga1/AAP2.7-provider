@@ -53,7 +53,7 @@ func run() error {
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:           s,
 		LeaderElection:   *leader,
-		LeaderElectionID: "provider-aap.aap.m.crossplane.io",
+		LeaderElectionID: "provider-aap.native.aap.m.crossplane.io",
 		// Read Secrets on demand instead of caching every Secret in the cluster.
 		Client: client.Options{Cache: &client.CacheOptions{DisableFor: []client.Object{&corev1.Secret{}}}},
 	})

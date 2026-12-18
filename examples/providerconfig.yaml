@@ -1,5 +1,5 @@
 # Create the credentials Secret first; see README.md. Never commit the token.
-apiVersion: aap.m.crossplane.io/v1alpha1
+apiVersion: native.aap.m.crossplane.io/v1alpha1
 kind: ClusterProviderConfig
 metadata:
   name: default
@@ -8,5 +8,5 @@ spec:
     source: Secret
     secretRef:
       namespace: crossplane-system
-      name: aap-credentials
+      name: aap-native-credentials
       key: credentials
